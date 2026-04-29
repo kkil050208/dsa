@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diary Pro</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system;}
+/* 背景 */
+body::before{
+content:"";
+position:fixed;
+width:200%;height:200%;
+background:
+radial-gradient(circle at 20% 30%, #ffd6e7, transparent 40%),
+radial-gradient(circle at 80% 70%, #ffc0cb, transparent 40%),
+radial-gradient(circle at 50% 50%, #ffe4ec, transparent 60%);
+animation:flow 12s infinite linear;
+z-index:-3;
+}
+@keyframes flow{
+0%{transform:translate(0,0)}
+50%{transform:translate(-20%,-20%)}
+100%{transform:translate(0,0)}
+}
+/* 粒子 */
+#particles{position:fixed;width:100%;height:100%;z-index:-2}
+/* 食物 */
+.food span{
+position:fixed;
+opacity:.08;
+animation:float linear infinite;
+}
+@keyframes float{
+0%{transform:translateY(100vh)}
+100%{transform:translateY(-10vh)}
+}
+/* 左侧页码 */
+.page-indicator{
+position:fixed;
+left:20px;
+top:50%;
+transform:translateY(-50%);
+font-size:14px;
+color:#ff6fa5;
+background:rgba(255,255,255,0.5);
+padding:6px 12px;
+border-radius:20px;
+backdrop-filter:blur(15px);
+z-index:100;
+}
+/* 底部提示 */
+.hint{
+position:fixed;
+bottom:20px;
+left:50%;
+transform:translateX(-50%);
+font-size:12px;
+color:#999;
+opacity:.6;
+animation:fade 2s infinite;
+}
+@keyframes fade{
+0%,100%{opacity:.2}
+50%{opacity:.8}
+}
+/* 页面 */
+.container{
+height:100vh;
+overflow-y:scroll;
+scroll-snap-type:y mandatory;
+}
+.page{
+height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+scroll-snap-align:start;
+}
+/* 卡片 */
+.card{
+width:90%;
+max-width:620px;
+padding:30px;
+border-radius:28px;
+background:rgba(255,255,255,0.55);
+backdrop-filter:blur(25px);
+box-shadow:0 25px 80px rgba(255,150,180,0.2);
+transform:scale(0.92);
+opacity:.6;
+transition:.4s;
+}
+.page.active .card{
+transform:scale(1);
+opacity:1;
+}
+/* 输入 */
+textarea{
+width:100%;
+height:120px;
+border-radius:15px;
+padding:12px;
+border:none;
+background:rgba(255,255,255,0.8);
+}
+/* 按钮 */
+.btn{
+margin-top:10px;
+background:#ff6fa5;
+color:#fff;
+padding:8px 18px;
+border-radius:20px;
+transition:.3s;
+}
+.btn:hover{transform:scale(1.08);}
+/* 图片 */
+img{
+width:100%;
+margin-top:10px;
+border-radius:12px;
+}
+</style>
+</head>
+<body>
+<canvas id="particles"></canvas>
+<div class="food"></div>
+<!-- 全局背景音乐控件 -->
+<div style="position:fixed;top:20px;right:20px;font-size:14px;color:#ff6fa5;background:rgba(255,255,255,0.5);padding:8px 12px;border-radius:20px;backdrop-filter:blur(15px);z-index:100;display:flex;align-items:center;gap:8px;">
+  <input type="file" id="bgMusicInput" accept="audio/*" style="font-size:12px;max-width:120px;">
+  <audio id="bgAudio" controls style="height:30px;"></audio>
+</div>
+<div class="page-indicator" id="indicator">第 1 页</div>
+<div class="hint">向上滑动继续</div>
+<div class="container" id="app"></div>
+<script>
+// 数据
+let data=JSON.parse(localStorage.getItem("diaryPro")||"[]");
+const app=document.getElementById("app");
+// 生成30页
+for(let i=0;i<30;i++){
+const text=data[i]?.text||"";
+const img=data[i]?.img||"";
+const page=document.createElement("div");
+page.className="page";
+page.innerHTML=`
+<div class="card">
+<h2 class="text-pink-500 font-bold mb-2">第 ${i+1} 页</h2>
+<textarea data-i="${i}" placeholder="写下这一刻...">${text}</textarea>
+<input type="file" data-i="${i}">
+<button class="btn" onclick="savePage(${i})">保存</button>
+${img?`<img src="${img}">`:""}
+</div>
+`;
+app.appendChild(page);
+}
+// 保存
+function save(){
+localStorage.setItem("diaryPro",JSON.stringify(data));
+}
+function savePage(i){
+const textarea=document.querySelector(`textarea[data-i="${i}"]`);
+data[i]=data[i]||{};
+data[i].text=textarea.value;
+save();
+}
+// 输入自动保存
+document.querySelectorAll("textarea").forEach(t=>{
+t.oninput=e=>{
+const i=e.target.dataset.i;
+data[i]=data[i]||{};
+data[i].text=e.target.value;
+save();
+};
+});
+// 图片
+document.querySelectorAll("input").forEach(input=>{
+input.onchange=e=>{
+const file=e.target.files[0];
+const i=e.target.dataset.i;
+const reader=new FileReader();
+reader.onload=ev=>{
+data[i]=data[i]||{};
+data[i].img=ev.target.result;
+save();
+location.reload();
+};
+if(file) reader.readAsDataURL(file);
+};
+});
+// 滑动
+const pages=document.querySelectorAll(".page");
+const indicator=document.getElementById("indicator");
+function update(){
+let index=0;
+pages.forEach((p,i)=>{
+if(p.getBoundingClientRect().top<innerHeight/2) index=i;
+});
+pages.forEach(p=>p.classList.remove("active"));
+pages[index].classList.add("active");
+indicator.innerText=`第 ${index+1} 页`;
+}
+document.querySelector(".container").onscroll=update;
+update();
+// 粒子
+const c=document.getElementById("particles");
+const ctx=c.getContext("2d");
+c.width=innerWidth;c.height=innerHeight;
+let ps=[];
+class P{
+constructor(){
+this.x=Math.random()*c.width;
+this.y=Math.random()*c.height;
+this.vx=(Math.random()-0.5)*0.3;
+this.vy=(Math.random()-0.5)*0.3;
+}
+update(){
+this.x+=this.vx;this.y+=this.vy;
+if(this.x<0||this.x>c.width)this.vx*=-1;
+if(this.y<0||this.y>c.height)this.vy*=-1;
+}
+draw(){
+ctx.fillStyle="rgba(255,255,255,0.6)";
+ctx.beginPath();
+ctx.arc(this.x,this.y,2,0,Math.PI*2);
+ctx.fill();
+}
+}
+for(let i=0;i<80;i++) ps.push(new P());
+function connect(){
+for(let a=0;a<ps.length;a++){
+for(let b=a;b<ps.length;b++){
+let dx=ps[a].x-ps[b].x;
+let dy=ps[a].y-ps[b].y;
+let d=dx*dx+dy*dy;
+if(d<10000){
+ctx.strokeStyle="rgba(255,200,220,0.2)";
+ctx.beginPath();
+ctx.moveTo(ps[a].x,ps[a].y);
+ctx.lineTo(ps[b].x,ps[b].y);
+ctx.stroke();
+}
+}
+}
+}
+function animate(){
+ctx.clearRect(0,0,c.width,c.height);
+ps.forEach(p=>{p.update();p.draw();});
+connect();
+requestAnimationFrame(animate);
+}
+animate();
+// 食物
+const foods=["🥕","🥔"];
+const foodLayer=document.querySelector(".food");
+setInterval(()=>{
+const el=document.createElement("span");
+el.innerHTML=foods[Math.floor(Math.random()*2)];
+el.style.left=Math.random()*100+"vw";
+el.style.animationDuration=(10+Math.random()*6)+"s";
+el.style.fontSize=(16+Math.random()*18)+"px";
+foodLayer.appendChild(el);
+setTimeout(()=>el.remove(),15000);
+},900);
+onresize=()=>{c.width=innerWidth;c.height=innerHeight;}
+
+// 全局背景音乐功能
+const bgMusicInput = document.getElementById('bgMusicInput');
+const bgAudio = document.getElementById('bgAudio');
+// 加载已保存的背景音乐
+const savedBgMusic = localStorage.getItem('diaryProBgMusic');
+if(savedBgMusic){
+  bgAudio.src = savedBgMusic;
+  // 监听用户第一次交互，自动触发播放（符合浏览器自动播放策略）
+  function autoPlay() {
+    bgAudio.play();
+  }
+  document.addEventListener('click', autoPlay, {once: true});
+  document.addEventListener('touchstart', autoPlay, {once: true});
+  document.addEventListener('keydown', autoPlay, {once: true});
+}
+// 处理背景音乐上传
+bgMusicInput.onchange = function(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    const musicUrl = ev.target.result;
+    bgAudio.src = musicUrl;
+    // 保存到本地，下次打开自动加载
+    localStorage.setItem('diaryProBgMusic', musicUrl);
+    // 上传后自动播放（已通过用户交互触发，符合浏览器策略）
+    bgAudio.play();
+  };
+  reader.readAsDataURL(file);
+};
+</script>
+</body>
+</html>
